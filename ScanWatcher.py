@@ -1164,7 +1164,34 @@ class WatcherFrame(wx.Frame):
         event.Skip()
 
 
+# For users upgrading from an older release: if a settings/state file is on disk only under an
+# older name -- one differing just in case (e.g. "...State.json"), or an explicit old name passed
+# in (e.g. "...positions.json") -- rename it to the current name so their saved data carries over.
+# A no-op once a file with the current name exists.
+def _UseCanonicalFilename(path: str, *oldNames: str) -> None:
+    folder, want=os.path.split(str(path))
+    folder=folder or "."
+    try:
+        here=os.listdir(folder)
+    except OSError:
+        return
+    if want in here:
+        return
+    for old in [*oldNames, *(n for n in here if n.lower() == want.lower())]:
+        old=os.path.basename(str(old))
+        src=os.path.join(folder, old)
+        if old != want and os.path.exists(src):
+            try:
+                os.rename(src, src+".tmp~")
+                os.rename(src+".tmp~", os.path.join(folder, want))
+            except OSError:
+                pass
+            return
+
+
 def main() -> None:
+    _UseCanonicalFilename(StateFilePath())
+    _UseCanonicalFilename(os.path.join(ProgramDirectory(), SettingsFileName))
     app=wx.App(False)
 
     # Which window opens is the Mode line of the settings file: the batch window the program
